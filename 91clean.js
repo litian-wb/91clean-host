@@ -98,8 +98,25 @@
   }
   function play(c) {
     player.classList.add('on');
-    $('jc-title').textContent = c.title;
-    pframe.src = PLAYER + encodeURIComponent('https://ehapp2.dd.bcdfga.com/cshort/' + c.id + '.m3u8');
+    $('jc-title').textContent = c.title + ' — 正在本地转码，请稍候…';
+    pframe.style.display = 'none';
+    const hint = $('jc-hint'); hint.style.display = 'block'; hint.textContent = '⏳ 转码中…（约30~90秒）完成后自动播放';
+    fetch('http://127.0.0.1:8091/dl?id=' + encodeURIComponent(c.id)).then(() => {
+      const poll = setInterval(() => {
+        fetch('http://127.0.0.1:8091/status?id=' + encodeURIComponent(c.id)).then(r => r.json()).then(s => {
+          if (s.status === 'done') {
+            clearInterval(poll);
+            hint.textContent = '✅ 转码完成，正在打开播放器…';
+            location.href = 'minis://workspace/videos/' + c.id + '.mp4';
+          } else if (s.status === 'error') {
+            clearInterval(poll);
+            hint.textContent = '❌ 转码失败：' + s.msg;
+          } else {
+            hint.textContent = '⏳ ' + (s.msg || '转码中…');
+          }
+        }).catch(() => {});
+      }, 2000);
+    }).catch(() => { hint.textContent = '❌ 本地转码服务未启动，请先在 iSH 启动 91server.py'; });
     document.title = c.title;
   }
   function esc(s) { return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
